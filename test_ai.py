@@ -1,6 +1,6 @@
 import requests
 
-BASE_URL = "http://localhost:8000/api/v1"
+BASE_URL = "http://localhost:7000/api/v1"
 
 # Данные пользователя с учётом ограничений длины
 TEST_USER = {

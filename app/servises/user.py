@@ -11,7 +11,7 @@ def get_user_by_email(email: str, db: Session) -> User | None:
     return db.query(User).filter(User.email == email).first()
     
     
-def get_user_by_phone_number(phone_number: int, db: Session) -> User | None:
+def get_user_by_phone_number(phone_number: str, db: Session) -> User | None:
     return db.query(User).filter(User.phone_number == phone_number).first()
 
 
