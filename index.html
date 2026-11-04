@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AutoParts — Интернет-магазин автозапчастей</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Inter', system-ui, sans-serif; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+  html { scroll-behavior: smooth; }
+  @keyframes slideIn  { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes slideUp  { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes fadeIn   { from { opacity: 0; } to { opacity: 1; } }
+  .animate-slideIn { animation: slideIn .3s cubic-bezier(.4,0,.2,1); }
+  .animate-slideUp { animation: slideUp .3s cubic-bezier(.4,0,.2,1); }
+  .animate-fadeIn  { animation: fadeIn .2s ease-out; }
+  .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  .line-clamp-2 { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+</style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useContext, createContext, useCallback, useRef } = React;
+
+/* ══════════════════════════════════════════════════════════
+   КОНФИГ  —  поменяйте при необходимости
+══════════════════════════════════════════════════════════ */
+const API_BASE = 'http://127.0.0.1:7000';
+
+/* ══════════════════════════════════════════════════════════
+   ИКОНКИ (inline SVG — без зависимостей)
+══════════════════════════════════════════════════════════ */
+const I = {
+  Cart:  p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>,
+  Search:p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>,
+  User:  p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+  Plus:  p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>,
+  Minus: p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/></svg>,
+  X:     p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>,
+  Trash: p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>,
+  Gear:  p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+  Check: p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>,
+  Arrow: p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>,
+  Truck: p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>,
+  Shield:p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>,
+  Wrench:p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>,
+  Spark: p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3 1.9 5.8L20 10l-5.8 1.9L12 18l-1.9-5.8L4 10l5.8-1.9L12 3z"/></svg>,
+  Logout:p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>,
+  Lock:  p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>,
+  Phone: p => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>,
+};
+
+/* ══════════════════════════════════════════════════════════
+   УТИЛИТЫ
+══════════════════════════════════════════════════════════ */
+const fmtPrice = n => new Intl.NumberFormat('ru-RU').format(Math.round(n || 0));
+
+function decodeJWT(token) {
+  try {
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(
+      atob(b64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+    ));
+  } catch { return null; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   ДЕМО-ДАННЫЕ (показываются, если API недоступен)
+══════════════════════════════════════════════════════════ */
+const DEMO_PARTS = [
+  { id:1, article_number:'BR-1024', name:'Тормозные колодки передние',      price:3490, description:'Керамические колодки премиум-класса для BMW 3 Series (F30)',   manufacturer:'Brembo',      quantity_in_stock:12 },
+  { id:2, article_number:'FL-2048', name:'Масляный фильтр',                 price:890,  description:'Высокоэффективный масляный фильтр для Toyota Camry',           manufacturer:'Mann-Filter', quantity_in_stock:45 },
+  { id:3, article_number:'SP-3072', name:'Свечи зажигания (4 шт.)',         price:1890, description:'Иридиевые свечи с увеличенным ресурсом',                       manufacturer:'NGK',         quantity_in_stock:30 },
+  { id:4, article_number:'AM-4096', name:'Амортизатор передний',            price:6780, description:'Газомасляный амортизатор для Volkswagen Passat',                manufacturer:'KYB',         quantity_in_stock:8  },
+  { id:5, article_number:'WB-5120', name:'Щётки стеклоочистителя',          price:1290, description:'Бескаркасные щётки, комплект 2 шт.',                           manufacturer:'Bosch',       quantity_in_stock:60 },
+  { id:6, article_number:'RB-6144', name:'Ремень ГРМ',                      price:2450, description:'Ремень газораспределительного механизма с натяжителем',         manufacturer:'Gates',       quantity_in_stock:18 },
+  { id:7, article_number:'AC-7168', name:'Воздушный фильтр',                price:690,  description:'Фильтр воздушный для Ford Focus',                              manufacturer:'Mahle',       quantity_in_stock:52 },
+  { id:8, article_number:'BT-8192', name:'Аккумулятор 60Ah',                price:8990, description:'Необслуживаемый аккумулятор 12V 60Ah',                          manufacturer:'Varta',       quantity_in_stock:5  },
+];
+
+/* ══════════════════════════════════════════════════════════
+   API-СЕРВИС
+══════════════════════════════════════════════════════════ */
+const api = {
+  getToken()   { return localStorage.getItem('token'); },
+  setToken(t)  { localStorage.setItem('token', t); },
+  clearToken() { localStorage.removeItem('token'); },
+
+  async request(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+    const token = this.getToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    let res;
+    try {
+      res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    } catch {
+      throw new Error('Не удалось подключиться к серверу. Проверьте, что backend запущен и CORS настроен.');
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Ошибка ${res.status}`);
+    }
+    return res.json();
+  },
+
+  register(data) {
+    return this.request('/api/v1/auth/register', { method: 'POST', body: JSON.stringify(data) });
+  },
+  async login(username, password) {
+    const form = new URLSearchParams({ username, password });
+    let res;
+    try {
+      res = await fetch(`${API_BASE}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form,
+      });
+    } catch {
+      throw new Error('Не удалось подключиться к серверу.');
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Неверный логин или пароль');
+    }
+    return res.json();
+  },
+  getDetals(offset = 0, limit = 100) {
+    return this.request(`/api/v1/detals/get_all_detal_from_db?offset=${offset}&limit=${limit}`);
+  },
+  getDetalByArticle(article) {
+    return this.request(`/api/v1/detals/get_detal_by_article?article_number=${encodeURIComponent(article)}`);
+  },
+  createDetal(data) {
+    return this.request('/api/v1/detals/create_new_detal', { method: 'POST', body: JSON.stringify(data) });
+  },
+  createOrder(payload) {
+    return this.request('/api/v1/orders/order', { method: 'POST', body: JSON.stringify(payload) });
+  },
+};
+
+/* ══════════════════════════════════════════════════════════
+   CONTEXT: TOAST
+══════════════════════════════════════════════════════════ */
+const ToastCtx = createContext();
+const useToast = () => useContext(ToastCtx);
+
+function ToastProvider({ children }) {
+  const [items, setItems] = useState([]);
+  const push = useCallback((msg, type = 'success') => {
+    const id = Date.now() + Math.random();
+    setItems(t => [...t, { id, msg, type }]);
+    setTimeout(() => setItems(t => t.filter(x => x.id !== id)), 3500);
+  }, []);
+  const color = { success:'bg-emerald-500', error:'bg-red-500', info:'bg-slate-800' };
+  return (
+    <ToastCtx.Provider value={push}>
+      {children}
+      <div className="fixed bottom-6 right-6 z-[100] space-y-2 max-w-sm">
+        {items.map(t => (
+          <div key={t.id} className={`${color[t.type] || color.success} text-white text-sm font-medium px-4 py-3 rounded-xl shadow-2xl animate-slideIn flex items-center gap-2`}>
+            {t.type === 'success' ? <I.Check className="w-4 h-4 shrink-0"/> : <I.X className="w-4 h-4 shrink-0"/>}
+            <span>{t.msg}</span>
+          </div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   CONTEXT: AUTH
+══════════════════════════════════════════════════════════ */
+const AuthCtx = createContext();
+const useAuth = () => useContext(AuthCtx);
+
+function AuthProvider({ children }) {
+  const [token, setToken] = useState(() => localStorage.getItem('token'));
+  const [user,  setUser]  = useState(() => {
+    try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; }
+  });
+
+  const login = useCallback(async (username, password) => {
+    const data = await api.login(username, password);
+    api.setToken(data.access_token);
+    const payload = decodeJWT(data.access_token) || {};
+    const u = { username: payload.sub || username };
+    localStorage.setItem('user', JSON.stringify(u));
+    setToken(data.access_token);
+    setUser(u);
+    return u;
+  }, []);
+
+  const logout = useCallback(() => {
+    api.clearToken();
+    localStorage.removeItem('user');
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  return (
+    <AuthCtx.Provider value={{ token, user, login, logout, isAuth: !!token }}>
+      {children}
+    </AuthCtx.Provider>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   CONTEXT: CART
+══════════════════════════════════════════════════════════ */
+const CartCtx = createContext();
+const useCart = () => useContext(CartCtx);
+
+function CartProvider({ children }) {
+  const [items, setItems] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('cart') || '[]'); } catch { return []; }
+  });
+
+  useEffect(() => { localStorage.setItem('cart', JSON.stringify(items)); }, [items]);
+
+  const add = useCallback(p => setItems(prev => {
+    const ex = prev.find(i => i.article_number === p.article_number);
+    if (ex) return prev.map(i => i.article_number === p.article_number ? { ...i, quantity: i.quantity + 1 } : i);
+    return [...prev, { ...p, quantity: 1 }];
+  }), []);
+
+  const remove    = useCallback(a => setItems(prev => prev.filter(i => i.article_number !== a)), []);
+  const updateQty = useCallback((a, q) => setItems(prev => prev.map(i => i.article_number === a ? { ...i, quantity: Math.max(1, q) } : i)), []);
+  const clear     = useCallback(() => setItems([]), []);
+
+  const total = items.reduce((s, i) => s + (i.price || 0) * i.quantity, 0);
+  const count = items.reduce((s, i) => s + i.quantity, 0);
+
+  return (
+    <CartCtx.Provider value={{ items, add, remove, updateQty, clear, total, count }}>
+      {children}
+    </CartCtx.Provider>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: PartCard
+══════════════════════════════════════════════════════════ */
+function PartCard({ part, onOpen, onAdd }) {
+  const inStock = (part.quantity_in_stock ?? 1) > 0;
+  return (
+    <div
+      onClick={() => onOpen(part)}
+      className="group bg-white rounded-2xl border border-slate-200 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
+    >
+      <div className="aspect-[4/3] bg-gradient-to-br from-slate-100 to-slate-200 relative flex items-center justify-center overflow-hidden">
+        <div className="absolute inset-0 opacity-40" style={{backgroundImage:'radial-gradient(circle at 30% 30%, rgba(249,115,22,.25), transparent 55%), radial-gradient(circle at 70% 70%, rgba(59,130,246,.2), transparent 55%)'}} />
+        <I.Gear className="w-16 h-16 text-slate-400 group-hover:text-slate-700 group-hover:rotate-45 transition-all duration-500 relative" />
+        <span className="absolute top-3 left-3 px-2 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-mono font-bold tracking-wide">
+          {part.article_number}
+        </span>
+        {!inStock && (
+          <span className="absolute top-3 right-3 px-2 py-1 rounded-lg bg-red-100 text-red-700 text-[11px] font-bold">
+            Нет в наличии
+          </span>
+        )}
+      </div>
+      <div className="p-5 flex flex-col flex-1">
+        {part.manufacturer && (
+          <div className="text-[11px] font-bold uppercase tracking-wider text-orange-500 mb-1">{part.manufacturer}</div>
+        )}
+        <h3 className="font-bold text-slate-900 text-base mb-1 line-clamp-2">{part.name}</h3>
+        <p className="text-slate-500 text-sm mb-4 line-clamp-2 flex-1">{part.description || 'Оригинальная запчасть'}</p>
+        <div className="flex items-center justify-between mt-auto pt-2">
+          <div>
+            <div className="text-xl font-black text-slate-900 leading-none">{fmtPrice(part.price)} ₽</div>
+          </div>
+          <button
+            onClick={e => { e.stopPropagation(); onAdd(part); }}
+            disabled={!inStock}
+            className="w-10 h-10 rounded-xl bg-slate-900 hover:bg-orange-500 disabled:bg-slate-300 text-white flex items-center justify-center transition-colors"
+            aria-label="В корзину"
+          >
+            <I.Plus className="w-5 h-5"/>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: PartModal
+══════════════════════════════════════════════════════════ */
+function PartModal({ part, onClose, onAdd }) {
+  if (!part) return null;
+  const inStock = (part.quantity_in_stock ?? 1) > 0;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+      <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-3xl max-w-2xl w-full shadow-2xl animate-slideUp overflow-hidden">
+        <button onClick={onClose} className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/90 hover:bg-slate-100 flex items-center justify-center transition">
+          <I.X className="w-5 h-5"/>
+        </button>
+        <div className="grid md:grid-cols-2">
+          <div className="aspect-square bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center relative overflow-hidden">
+            <div className="absolute inset-0 opacity-40" style={{backgroundImage:'radial-gradient(circle at 30% 30%, rgba(249,115,22,.3), transparent 55%), radial-gradient(circle at 70% 70%, rgba(59,130,246,.25), transparent 55%)'}} />
+            <I.Gear className="w-32 h-32 text-slate-400 relative"/>
+          </div>
+          <div className="p-8 flex flex-col">
+            <span className="font-mono text-xs font-bold bg-slate-900 text-white px-2 py-1 rounded-md self-start mb-4">
+              {part.article_number}
+            </span>
+            {part.manufacturer && <div className="text-xs font-bold uppercase tracking-wider text-orange-500 mb-1">{part.manufacturer}</div>}
+            <h2 className="text-2xl font-black text-slate-900 mb-2 leading-tight">{part.name}</h2>
+            <p className="text-slate-500 text-sm mb-6">{part.description || 'Оригинальная запчасть высокого качества.'}</p>
+            <div className="mt-auto">
+              <div className="flex items-center gap-2 mb-4 text-sm">
+                <span className={`w-2 h-2 rounded-full ${inStock ? 'bg-emerald-500' : 'bg-red-500'}`}/>
+                <span className={inStock ? 'text-emerald-700 font-semibold' : 'text-red-600 font-semibold'}>
+                  {inStock ? `В наличии (${part.quantity_in_stock} шт.)` : 'Нет в наличии'}
+                </span>
+              </div>
+              <div className="text-3xl font-black text-slate-900 mb-4">{fmtPrice(part.price)} ₽</div>
+              <button
+                onClick={() => { onAdd(part); onClose(); }}
+                disabled={!inStock}
+                className="w-full py-4 rounded-xl bg-slate-900 hover:bg-orange-500 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold transition-colors flex items-center justify-center gap-2"
+              >
+                <I.Cart className="w-5 h-5"/> В корзину
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: AuthModal
+══════════════════════════════════════════════════════════ */
+function AuthModal({ onClose }) {
+  const [mode, setMode] = useState('login');
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
+  const toast = useToast();
+
+  const [form, setForm] = useState({ username:'', password:'', email:'', phone_number:'' });
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  const submit = async e => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      if (mode === 'login') {
+        await login(form.username, form.password);
+        toast('Добро пожаловать!', 'success');
+      } else {
+        await api.register({
+          username: form.username, email: form.email,
+          phone_number: form.phone_number, password: form.password,
+        });
+        await login(form.username, form.password);
+        toast('Аккаунт создан и выполнен вход', 'success');
+      }
+      onClose();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const input = "w-full px-4 py-3 rounded-xl bg-slate-100 border border-slate-200 focus:border-orange-400 focus:bg-white outline-none text-sm transition";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn">
+      <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl animate-slideUp">
+        <button onClick={onClose} className="absolute top-4 right-4 w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center transition">
+          <I.X className="w-5 h-5"/>
+        </button>
+        <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center mb-5">
+          <I.Lock className="w-7 h-7"/>
+        </div>
+        <h2 className="text-2xl font-black mb-1">{mode === 'login' ? 'Вход в аккаунт' : 'Регистрация'}</h2>
+        <p className="text-slate-500 text-sm mb-6">
+          {mode === 'login' ? 'Войдите, чтобы оформлять заказы' : 'Создайте аккаунт за пару секунд'}
+        </p>
+        <form onSubmit={submit} className="space-y-3">
+          <input required className={input} placeholder="Username" value={form.username} onChange={set('username')}/>
+          {mode === 'register' && (
+            <>
+              <input required type="email" className={input} placeholder="Email" value={form.email} onChange={set('email')}/>
+              <input required className={input} placeholder="Телефон (+7...)" value={form.phone_number} onChange={set('phone_number')}/>
+            </>
+          )}
+          <input required type="password" className={input} placeholder="Пароль" value={form.password} onChange={set('password')}/>
+          <button disabled={loading} className="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-orange-500 disabled:opacity-60 text-white font-bold transition-colors">
+            {loading ? 'Загрузка...' : (mode === 'login' ? 'Войти' : 'Зарегистрироваться')}
+          </button>
+        </form>
+        <div className="text-center text-sm text-slate-500 mt-5">
+          {mode === 'login' ? 'Нет аккаунта? ' : 'Уже есть аккаунт? '}
+          <button onClick={() => setMode(mode === 'login' ? 'register' : 'login')} className="font-bold text-orange-500 hover:text-orange-600">
+            {mode === 'login' ? 'Зарегистрируйтесь' : 'Войдите'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: CartDrawer
+══════════════════════════════════════════════════════════ */
+function CartDrawer({ open, onClose, onRequireAuth }) {
+  const { items, updateQty, remove, total, clear } = useCart();
+  const { isAuth } = useAuth();
+  const toast = useToast();
+  const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState(false);
+
+  if (!open) return null;
+
+  const checkout = async () => {
+    if (!isAuth) { onRequireAuth(); return; }
+    if (!items.length) return;
+    setLoading(true);
+    try {
+      // ⚠️ Если у вас OrderCreate принимает другую структуру — поправьте здесь
+      const payload = {
+        items: items.map(i => ({ article_number: i.article_number, quantity: i.quantity })),
+      };
+      await api.createOrder(payload);
+      clear();
+      setDone(true);
+      toast('Заказ успешно оформлен!', 'success');
+      setTimeout(() => { setDone(false); onClose(); }, 1800);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 animate-fadeIn">
+      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose}/>
+      <aside className="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col animate-slideIn">
+        <header className="flex items-center justify-between p-6 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <I.Cart className="w-6 h-6"/>
+            <h2 className="text-xl font-black">Корзина</h2>
+            <span className="text-xs font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">{items.length}</span>
+          </div>
+          <button onClick={onClose} className="w-10 h-10 rounded-full hover:bg-slate-100 flex items-center justify-center">
+            <I.X className="w-5 h-5"/>
+          </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto scrollbar-thin p-6">
+          {done ? (
+            <div className="h-full flex flex-col items-center justify-center text-center">
+              <div className="w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
+                <I.Check className="w-10 h-10"/>
+              </div>
+              <h3 className="text-xl font-black mb-1">Заказ оформлен!</h3>
+              <p className="text-slate-500 text-sm">Мы свяжемся с вами в ближайшее время</p>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center">
+              <div className="w-20 h-20 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-4">
+                <I.Cart className="w-10 h-10"/>
+              </div>
+              <h3 className="font-bold text-lg mb-1">Корзина пуста</h3>
+              <p className="text-slate-500 text-sm">Добавьте запчасти из каталога</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {items.map(it => (
+                <div key={it.article_number} className="flex gap-3 p-3 rounded-2xl border border-slate-100 bg-slate-50/50">
+                  <div className="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                    <I.Gear className="w-7 h-7 text-slate-400"/>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-sm line-clamp-2 leading-tight">{it.name}</div>
+                    <div className="font-mono text-[10px] text-slate-400 mt-0.5">{it.article_number}</div>
+                    <div className="flex items-center justify-between mt-2">
+                      <div className="flex items-center gap-1 bg-white rounded-lg border border-slate-200">
+                        <button onClick={() => updateQty(it.article_number, it.quantity - 1)} className="w-7 h-7 flex items-center justify-center hover:bg-slate-100 rounded-l-lg">
+                          <I.Minus className="w-3.5 h-3.5"/>
+                        </button>
+                        <span className="w-7 text-center text-sm font-bold">{it.quantity}</span>
+                        <button onClick={() => updateQty(it.article_number, it.quantity + 1)} className="w-7 h-7 flex items-center justify-center hover:bg-slate-100 rounded-r-lg">
+                          <I.Plus className="w-3.5 h-3.5"/>
+                        </button>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-bold text-sm">{fmtPrice(it.price * it.quantity)} ₽</div>
+                        <button onClick={() => remove(it.article_number)} className="text-[11px] text-red-500 hover:text-red-600 font-semibold">Удалить</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {!done && items.length > 0 && (
+          <footer className="p-6 border-t border-slate-100 bg-slate-50">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-slate-500 font-medium">Итого:</span>
+              <span className="text-2xl font-black">{fmtPrice(total)} ₽</span>
+            </div>
+            <button
+              onClick={checkout}
+              disabled={loading}
+              className="w-full py-4 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold transition-colors flex items-center justify-center gap-2"
+            >
+              {loading ? 'Оформляем...' : (isAuth ? 'Оформить заказ' : 'Войти и оформить')}
+              {!loading && <I.Arrow className="w-5 h-5"/>}
+            </button>
+          </footer>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: Hero
+══════════════════════════════════════════════════════════ */
+function Hero({ onSearch }) {
+  const [q, setQ] = useState('');
+  return (
+    <section className="relative overflow-hidden bg-slate-950 text-white">
+      <div className="absolute inset-0 opacity-60" style={{backgroundImage:'radial-gradient(circle at 15% 20%, rgba(249,115,22,.45), transparent 42%), radial-gradient(circle at 85% 75%, rgba(59,130,246,.35), transparent 45%)'}}/>
+      <div className="absolute inset-0" style={{backgroundImage:'linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px)', backgroundSize:'56px 56px', maskImage:'radial-gradient(ellipse at center, black, transparent 75%)'}}/>
+      <div className="relative max-w-7xl mx-auto px-6 py-24 md:py-32">
+        <div className="max-w-3xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur border border-white/20 text-xs font-medium mb-6">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"/>
+            Более 10 000 оригинальных запчастей
+          </div>
+          <h1 className="text-5xl md:text-7xl font-black leading-[1.05] tracking-tight mb-6">
+            Запчасти для<br/>
+            <span className="bg-gradient-to-r from-orange-400 via-amber-300 to-orange-400 bg-clip-text text-transparent">
+              вашего авто
+            </span>
+          </h1>
+          <p className="text-lg md:text-xl text-slate-300 mb-10 max-w-xl leading-relaxed">
+            Оригинальные детали и проверенные аналоги. Быстрая доставка, гарантия качества, честные цены.
+          </p>
+          <form
+            onSubmit={e => { e.preventDefault(); onSearch(q); }}
+            className="flex flex-col sm:flex-row gap-3 max-w-xl"
+          >
+            <div className="relative flex-1">
+              <I.Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"/>
+              <input
+                value={q} onChange={e => setQ(e.target.value)}
+                placeholder="Поиск по названию или артикулу..."
+                className="w-full pl-12 pr-4 py-4 rounded-xl bg-white/10 backdrop-blur border border-white/20 placeholder-slate-400 text-white focus:bg-white/15 focus:border-orange-400 outline-none transition"
+              />
+            </div>
+            <button className="px-8 py-4 rounded-xl bg-orange-500 hover:bg-orange-600 font-bold transition-colors shadow-lg shadow-orange-500/30">
+              Найти
+            </button>
+          </form>
+          <div className="flex flex-wrap gap-6 mt-10 text-sm text-slate-400">
+            <div className="flex items-center gap-2"><I.Check className="w-4 h-4 text-emerald-400"/>Гарантия качества</div>
+            <div className="flex items-center gap-2"><I.Check className="w-4 h-4 text-emerald-400"/>Доставка от 1 дня</div>
+            <div className="flex items-center gap-2"><I.Check className="w-4 h-4 text-emerald-400"/>Оригинал и аналоги</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: Features
+══════════════════════════════════════════════════════════ */
+function Features() {
+  const feats = [
+    { icon: I.Truck,  title: 'Быстрая доставка', text: 'По всей России от 1 дня' },
+    { icon: I.Shield, title: 'Гарантия качества', text: 'Проверенные поставщики' },
+    { icon: I.Wrench, title: 'Подбор по VIN',   text: 'Точное совпадение деталей' },
+    { icon: I.Spark,  title: 'Лучшие цены',     text: 'Прямые поставки без наценки' },
+  ];
+  return (
+    <section className="max-w-7xl mx-auto px-6 py-16">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {feats.map((f, i) => (
+          <div key={i} className="bg-white rounded-2xl p-6 border border-slate-200 hover:border-orange-300 hover:shadow-lg transition-all">
+            <div className="w-12 h-12 rounded-xl bg-orange-50 text-orange-500 flex items-center justify-center mb-4">
+              <f.icon className="w-6 h-6"/>
+            </div>
+            <h3 className="font-bold mb-1">{f.title}</h3>
+            <p className="text-sm text-slate-500">{f.text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: CatalogPage
+══════════════════════════════════════════════════════════ */
+function CatalogPage({ parts, loading, search, setSearch, demo }) {
+  const { add } = useCart();
+  const toast = useToast();
+  const [openPart, setOpenPart] = useState(null);
+  const [sort, setSort] = useState('default');
+
+  const filtered = parts
+    .filter(p =>
+      !search || [p.name, p.article_number, p.description, p.manufacturer]
+        .filter(Boolean).some(v => String(v).toLowerCase().includes(search.toLowerCase()))
+    )
+    .sort((a, b) => {
+      if (sort === 'price-asc')  return (a.price || 0) - (b.price || 0);
+      if (sort === 'price-desc') return (b.price || 0) - (a.price || 0);
+      if (sort === 'name')       return (a.name || '').localeCompare(b.name || '');
+      return 0;
+    });
+
+  const handleAdd = part => { add(part); toast(`«${part.name}» в корзине`, 'success'); };
+
+  return (
+    <section className="max-w-7xl mx-auto px-6 py-12">
+      {demo && (
+        <div className="mb-6 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-center gap-2">
+          <I.Spark className="w-4 h-4 shrink-0"/>
+          <span><b>Демо-режим:</b> бэкенд недоступен, показаны примеры. Запустите FastAPI и настройте CORS, чтобы загрузить реальные данные.</span>
+        </div>
+      )}
+
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div>
+          <h2 className="text-3xl md:text-4xl font-black mb-1">Каталог запчастей</h2>
+          <p className="text-slate-500">Найдено: {filtered.length} из {parts.length}</p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative">
+            <I.Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"/>
+            <input
+              value={search} onChange={e => setSearch(e.target.value)}
+              placeholder="Поиск..."
+              className="pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-orange-400 outline-none text-sm w-full sm:w-64"
+            />
+          </div>
+          <select
+            value={sort} onChange={e => setSort(e.target.value)}
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-orange-400 outline-none text-sm font-medium"
+          >
+            <option value="default">Сортировка</option>
+            <option value="price-asc">Цена ↑</option>
+            <option value="price-desc">Цена ↓</option>
+            <option value="name">По названию</option>
+          </select>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl border border-slate-200 overflow-hidden animate-pulse">
+              <div className="aspect-[4/3] bg-slate-200"/>
+              <div className="p-5 space-y-3">
+                <div className="h-4 bg-slate-200 rounded w-3/4"/>
+                <div className="h-3 bg-slate-200 rounded w-full"/>
+                <div className="h-6 bg-slate-200 rounded w-1/3"/>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-24">
+          <div className="w-20 h-20 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4">
+            <I.Search className="w-10 h-10"/>
+          </div>
+          <h3 className="text-xl font-bold mb-1">Ничего не найдено</h3>
+          <p className="text-slate-500">Попробуйте изменить поисковый запрос</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {filtered.map(p => (
+            <PartCard key={p.article_number || p.id} part={p} onOpen={setOpenPart} onAdd={handleAdd}/>
+          ))}
+        </div>
+      )}
+
+      <PartModal part={openPart} onClose={() => setOpenPart(null)} onAdd={handleAdd}/>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: AdminPage
+══════════════════════════════════════════════════════════ */
+function AdminPage({ onCreated }) {
+  const toast = useToast();
+  const [loading, setLoading] = useState(false);
+  const [form, setForm] = useState({
+    article_number:'', name:'', price:'', description:'', manufacturer:'', quantity_in_stock:'',
+  });
+  const set = k => e => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  const submit = async e => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await api.createDetal({
+        article_number: form.article_number,
+        name: form.name,
+        price: Number(form.price),
+        description: form.description || null,
+        manufacturer: form.manufacturer || null,
+        quantity_in_stock: Number(form.quantity_in_stock || 0),
+      });
+      toast('Деталь добавлена', 'success');
+      setForm({ article_number:'', name:'', price:'', description:'', manufacturer:'', quantity_in_stock:'' });
+      onCreated && onCreated();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const input = "w-full px-4 py-3 rounded-xl bg-slate-100 border border-slate-200 focus:border-orange-400 focus:bg-white outline-none text-sm transition";
+
+  return (
+    <section className="max-w-2xl mx-auto px-6 py-12">
+      <div className="bg-white rounded-3xl border border-slate-200 p-8">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-12 h-12 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+            <I.Plus className="w-6 h-6"/>
+          </div>
+          <div>
+            <h2 className="text-2xl font-black">Добавить деталь</h2>
+            <p className="text-slate-500 text-sm">Только для администраторов</p>
+          </div>
+        </div>
+        <form onSubmit={submit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <input required className={input} placeholder="Артикул *"        value={form.article_number}     onChange={set('article_number')}/>
+            <input required className={input} placeholder="Производитель"    value={form.manufacturer}       onChange={set('manufacturer')}/>
+          </div>
+          <input required className={input} placeholder="Название *"       value={form.name}               onChange={set('name')}/>
+          <textarea rows="3" className={input} placeholder="Описание"        value={form.description}        onChange={set('description')}/>
+          <div className="grid grid-cols-2 gap-3">
+            <input required type="number" step="0.01" min="0" className={input} placeholder="Цена, ₽ *"    value={form.price}              onChange={set('price')}/>
+            <input type="number" min="0" className={input} placeholder="Кол-во на складе"                    value={form.quantity_in_stock}  onChange={set('quantity_in_stock')}/>
+          </div>
+          <button disabled={loading} className="w-full py-4 rounded-xl bg-slate-900 hover:bg-orange-500 disabled:opacity-60 text-white font-bold transition-colors">
+            {loading ? 'Сохраняем...' : 'Добавить в каталог'}
+          </button>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   КОМПОНЕНТ: Footer
+══════════════════════════════════════════════════════════ */
+function Footer() {
+  return (
+    <footer className="bg-slate-950 text-slate-400 mt-16">
+      <div className="max-w-7xl mx-auto px-6 py-12 grid md:grid-cols-4 gap-8">
+        <div className="md:col-span-2">
+          <div className="flex items-center gap-2 text-white mb-3">
+            <div className="w-9 h-9 rounded-lg bg-orange-500 flex items-center justify-center">
+              <I.Gear className="w-5 h-5"/>
+            </div>
+            <span className="font-black text-xl">AutoParts</span>
+          </div>
+          <p className="text-sm max-w-md leading-relaxed">
+            Интернет-магазин автозапчастей с оригинальными деталями и проверенными аналогами. Работаем с 2015 года.
+          </p>
+        </div>
+        <div>
+          <h4 className="text-white font-bold mb-3 text-sm">Каталог</h4>
+          <ul className="space-y-2 text-sm">
+            <li>Двигатель</li><li>Тормозная система</li><li>Подвеска</li><li>Электрика</li>
+          </ul>
+        </div>
+        <div>
+          <h4 className="text-white font-bold mb-3 text-sm">Контакты</h4>
+          <ul className="space-y-2 text-sm">
+            <li className="flex items-center gap-2"><I.Phone className="w-3.5 h-3.5"/> 8 800 000-00-00</li>
+            <li>support@autoparts.ru</li>
+            <li>Москва, ул. Автозаводская, 1</li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-slate-800 py-5 text-center text-xs">
+        © {new Date().getFullYear()} AutoParts. Все права защищены.
+      </div>
+    </footer>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   SHELL — главный layout
+══════════════════════════════════════════════════════════ */
+function Shell() {
+  const { user, isAuth, logout } = useAuth();
+  const { count, add } = useCart();
+  const toast = useToast();
+
+  const [page, setPage]           = useState('home');
+  const [search, setSearch]       = useState('');
+  const [cartOpen, setCartOpen]   = useState(false);
+  const [authOpen, setAuthOpen]   = useState(false);
+  const [userMenu, setUserMenu]   = useState(false);
+
+  const [parts, setParts]         = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [demo, setDemo]           = useState(false);
+
+  const loadParts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api.getDetals(0, 100);
+      const list = Array.isArray(data) ? data : (data?.items || data?.detals || data?.results || []);
+      setParts(list);
+      setDemo(false);
+    } catch {
+      setParts(DEMO_PARTS);
+      setDemo(true);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadParts(); }, [loadParts]);
+
+  const goCatalog = (q = '') => { setSearch(q); setPage('catalog'); window.scrollTo({ top: 0 }); };
+
+  const handleAdd = part => { add(part); toast(`«${part.name}» в корзине`, 'success'); };
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* NAVBAR */}
+      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center gap-4">
+          <button onClick={() => setPage('home')} className="flex items-center gap-2 shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center">
+              <I.Gear className="w-5 h-5"/>
+            </div>
+            <span className="font-black text-lg hidden sm:block">AutoParts</span>
+          </button>
+
+          <nav className="hidden md:flex items-center gap-1 ml-4">
+            <button onClick={() => setPage('home')}    className={`px-3 py-2 rounded-lg text-sm font-semibold transition ${page==='home'   ?'bg-slate-100 text-slate-900':'text-slate-600 hover:bg-slate-50'}`}>Главная</button>
+            <button onClick={() => goCatalog('')}       className={`px-3 py-2 rounded-lg text-sm font-semibold transition ${page==='catalog'?'bg-slate-100 text-slate-900':'text-slate-600 hover:bg-slate-50'}`}>Каталог</button>
+            {isAuth && (
+              <button onClick={() => setPage('admin')}  className={`px-3 py-2 rounded-lg text-sm font-semibold transition ${page==='admin'  ?'bg-slate-100 text-slate-900':'text-slate-600 hover:bg-slate-50'}`}>Админ</button>
+            )}
+          </nav>
+
+          <div className="flex-1"/>
+
+          <div className="relative hidden md:block w-72">
+            <I.Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"/>
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') goCatalog(search); }}
+              placeholder="Поиск запчастей..."
+              className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-100 focus:bg-white border border-transparent focus:border-orange-400 outline-none text-sm transition"
+            />
+          </div>
+
+          <button onClick={() => setCartOpen(true)} className="relative w-10 h-10 rounded-xl hover:bg-slate-100 flex items-center justify-center transition">
+            <I.Cart className="w-5 h-5"/>
+            {count > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center">
+                {count}
+              </span>
+            )}
+          </button>
+
+          {isAuth ? (
+            <div className="relative">
+              <button onClick={() => setUserMenu(v => !v)} className="flex items-center gap-2 pl-1 pr-3 py-1 rounded-xl hover:bg-slate-100 transition">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-orange-600 text-white flex items-center justify-center font-bold text-sm">
+                  {user?.username?.[0]?.toUpperCase() || 'U'}
+                </div>
+                <span className="hidden md:block text-sm font-semibold max-w-[100px] truncate">{user?.username}</span>
+              </button>
+              {userMenu && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setUserMenu(false)}/>
+                  <div className="absolute right-0 top-12 z-20 w-48 bg-white rounded-xl border border-slate-200 shadow-xl p-1 animate-fadeIn">
+                    <div className="px-3 py-2 border-b border-slate-100 mb-1">
+                      <div className="text-xs text-slate-400">Вы вошли как</div>
+                      <div className="text-sm font-bold truncate">{user?.username}</div>
+                    </div>
+                    <button onClick={() => { logout(); setUserMenu(false); setPage('home'); toast('Вы вышли из аккаунта', 'info'); }} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-red-50 text-red-600 text-sm font-semibold transition">
+                      <I.Logout className="w-4 h-4"/> Выйти
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <button onClick={() => setAuthOpen(true)} className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-orange-500 text-white text-sm font-bold transition-colors flex items-center gap-2">
+              <I.User className="w-4 h-4"/><span className="hidden sm:block">Войти</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* MAIN */}
+      <main className="flex-1">
+        {page === 'home' && (
+          <>
+            <Hero onSearch={q => goCatalog(q)} />
+            <Features />
+            <section className="max-w-7xl mx-auto px-6 py-8">
+              <div className="flex items-end justify-between mb-8">
+                <div>
+                  <h2 className="text-3xl md:text-4xl font-black mb-1">Популярные товары</h2>
+                  <p className="text-slate-500">Хиты продаж этого сезона</p>
+                </div>
+                <button onClick={() => goCatalog('')} className="hidden sm:flex items-center gap-2 text-sm font-bold text-orange-500 hover:text-orange-600 transition">
+                  Весь каталог <I.Arrow className="w-4 h-4"/>
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                {parts.slice(0, 4).map(p => (
+                  <PartCard key={p.article_number || p.id} part={p} onOpen={() => {}} onAdd={handleAdd}/>
+                ))}
+              </div>
+              <div className="text-center mt-10 sm:hidden">
+                <button onClick={() => goCatalog('')} className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 text-white font-bold">
+                  Весь каталог <I.Arrow className="w-4 h-4"/>
+                </button>
+              </div>
+            </section>
+          </>
+        )}
+
+        {page === 'catalog' && (
+          <CatalogPage parts={parts} loading={loading} search={search} setSearch={setSearch} demo={demo}/>
+        )}
+
+        {page === 'admin' && isAuth && (
+          <AdminPage onCreated={loadParts}/>
+        )}
+      </main>
+
+      <Footer/>
+
+      <CartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        onRequireAuth={() => { setCartOpen(false); setAuthOpen(true); }}
+      />
+
+      {authOpen && <AuthModal onClose={() => setAuthOpen(false)}/>}
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════
+   APP
+══════════════════════════════════════════════════════════ */
+function App() {
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <CartProvider>
+          <Shell/>
+        </CartProvider>
+      </ToastProvider>
+    </AuthProvider>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

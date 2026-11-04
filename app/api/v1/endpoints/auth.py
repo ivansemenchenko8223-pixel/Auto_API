@@ -2,15 +2,18 @@ from fastapi import HTTPException, status, Depends, APIRouter
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from app.schemas.user import UserCreate, UserResponse
+from app.schemas.user import UserCreate, UserResponse, User
 from app.db.session import get_db
 from app.servises.user import (
     get_user_by_username,
     get_user_by_email,
-    get_user_by_phone_number,
+    get_user_by_phone_number
 )
 from app.servises.auth import register_user, authenticate_user
+from app.servises.user import get_user_by_id
 from app.core.security import create_access_token
+from app.core.depences import get_current_admin_user
+from app.models.user import UserRole
 
 
 router = APIRouter(prefix="/auth")
@@ -48,3 +51,39 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 
     access_token = create_access_token({"sub": user.username})
     return {"access_token": access_token, "token_type": "bearer"}
+
+
+@router.post("/make-admin/{user_id}")
+@require_role(UserRole.ADMIN)
+def make_user_admin(user_id:int, db:Session=Depends(get_db), current_admin:User=Depends(get_current_admin_user)):
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail = "Пользователь не найден")
+    
+    if user.role == UserRole.ADMIN:
+        return {"message":"Пользователь уже является администратором"}
+    
+    user.role = UserRole.ADMIN
+        
+    db.commit()
+    db.refresh(user)
+    return {"message":f"Пользователь с именем {user.username} добавлен в список администаторов"}
+
+
+@router.post("/make-manager/{user_id}")
+@require_role(UserRole.ADMIN)
+def make_user_manager(user_id:int, db:Session=Depends(get_db), current_admin:User=Depends(get_current_admin_user)):
+    user = get_user_by_id(user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail = "Пользователь не найден")
+    
+    if user.role == UserRole.MANAGER:
+        return {"message":"Пользователь уже является менеджером"}
+    
+    user.role = UserRole.MANAGER
+        
+    db.commit()
+    db.refresh(user)
+    return {"message":f"Пользователь с именем {user.username} добавлен в список менеджеров"}

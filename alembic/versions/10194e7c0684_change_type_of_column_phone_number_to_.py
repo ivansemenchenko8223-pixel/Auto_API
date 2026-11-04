@@ -36,8 +36,10 @@ def upgrade() -> None:
     with op.batch_alter_table("users") as batch_op:
         batch_op.alter_column(
             "phone_number",
-            type_=sa.Integer(),
-            existing_type=sa.String()
+            existing_type=sa.Integer(),
+            type_=sa.String(),
+            existing_nullable=False
+        
         )
 
 
@@ -90,3 +92,11 @@ def downgrade() -> None:
     # https://alembic.sqlalchemy.org/en/latest/naming.html
     # op.drop_constraint(None, 'detals', type_='unique')
     # ### end Alembic commands ###
+def downgrade() -> None:
+    with op.batch_alter_table("users") as batch_op:
+        batch_op.alter_column(
+            "phone_number",
+            existing_type=sa.String(),
+            type_=sa.Integer(),
+            existing_nullable=False
+        )

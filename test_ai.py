@@ -55,14 +55,30 @@ def test_login():
 
 def test_create_detal():
     global detal_id
+    # 1. Сначала логинимся и получаем токен
+    login_resp = requests.post(f"{BASE_URL}/auth/login", data={
+        "username": TEST_USER["username"],
+        "password": TEST_USER["password"]
+    })
+
+    token = login_resp.json()["access_token"]
+
+    # 2. Формируем заголовок с токеном
+    headers = {"Authorization": f"Bearer {token}"}
+        
+
     url = f"{BASE_URL}/detals/create_new_detal"
-    resp = requests.post(url, json=TEST_DETAL)
+    resp = requests.post(url,
+                        json=TEST_DETAL,
+                        headers=headers)
     assert resp.status_code == 200, f"Ошибка создания детали: {resp.text}"
     data = resp.json()
     # Проверяем, что вернулся объект с идентификатором
     assert "id" in data or "article_number" in data
     print("[OK] Деталь создана")
     return data
+
+
 
 def test_get_all_detals():
     url = f"{BASE_URL}/detals/get_all_detal_from_db"
@@ -77,7 +93,8 @@ def test_get_all_detals():
 
 def test_get_detal_by_article():
     url = f"{BASE_URL}/detals/get_detal_by_article"
-    resp = requests.get(url, params={"detal_id": TEST_DETAL["article_number"]})
+    # resp = requests.get(url, params={"detal_id": TEST_DETAL["article_number"]})
+    resp = requests.get(url, params={"article_number": TEST_DETAL["article_number"]})
     assert resp.status_code == 200, f"Ошибка получения детали: {resp.text}"
     data = resp.json()
     assert data is not None
