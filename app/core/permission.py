@@ -3,7 +3,7 @@ from app.models.user import UserRole, User
 from typing import Any, Dict, List, Optional
 
 
-ы
+
 from fastapi_permissions import (
     Allow,
     Deny,
@@ -105,7 +105,7 @@ def permission_handler(user: Optional[User]) -> List[Dict[str, Any]]:
     """
     if user is None:
         return [
-            (Allow, Everyone, Permissions.PRODUCT_VIEW),
+            (Allow, Everyone, Permissions.DETAL_VIEW),
         ]
     
     # Получаем разрешения для роли пользователя
@@ -113,7 +113,7 @@ def permission_handler(user: Optional[User]) -> List[Dict[str, Any]]:
     
     # Базовые правила
     rules = [
-        (Allow, Authenticated, Permissions.PRODUCT_VIEW),
+        (Allow, Authenticated, Permissions.DETAL_VIEW),
         (Allow, Authenticated, Permissions.ORDER_VIEW),
         (Allow, Authenticated, Permissions.ORDER_CREATE),
     ]

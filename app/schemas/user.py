@@ -34,4 +34,5 @@ class UserResponse(BaseModel):
     is_admin: bool
     created_at: datetime | None = None
 
+
     model_config = {"from_attributes": True}

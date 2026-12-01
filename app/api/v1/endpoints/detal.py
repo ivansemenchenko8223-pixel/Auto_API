@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.schemas.detal import DetalData
 from app.db.session import get_db
-from app.core.depences import get_current_admin
+from app.core.depences import get_current_admin_user
 from app.servises import detal as detal_service
 
 
@@ -36,6 +36,6 @@ def get_detal_by_article(article_number: str, db: Session = Depends(get_db)):
 def create_detal(
     detal: DetalData,
     db: Session = Depends(get_db),
-    _admin=Depends(get_current_admin),
+    _admin=Depends(get_current_admin_user),
 ):
     return detal_service.create_detal(db, detal)

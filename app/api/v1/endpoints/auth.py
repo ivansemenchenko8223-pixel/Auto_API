@@ -2,7 +2,7 @@ from fastapi import HTTPException, status, Depends, APIRouter
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from app.schemas.user import UserCreate, UserResponse, User
+from app.schemas.user import UserCreate, UserResponse
 from app.db.session import get_db
 from app.servises.user import (
     get_user_by_username,
@@ -14,6 +14,7 @@ from app.servises.user import get_user_by_id
 from app.core.security import create_access_token
 from app.core.depences import get_current_admin_user
 from app.models.user import UserRole
+from app.core.permission import require_role, require_permission
 
 
 router = APIRouter(prefix="/auth")
@@ -53,9 +54,9 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-@router.post("/make-admin/{user_id}")
+@router.post("/make-admin/{user_id}", tags=["Администраторы"], summary="Создание админа")
 @require_role(UserRole.ADMIN)
-def make_user_admin(user_id:int, db:Session=Depends(get_db), current_admin:User=Depends(get_current_admin_user)):
+def make_user_admin(user_id:int, db:Session=Depends(get_db), current_admin:UserResponse=Depends(get_current_admin_user)):
     user = get_user_by_id(user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
@@ -71,9 +72,9 @@ def make_user_admin(user_id:int, db:Session=Depends(get_db), current_admin:User=
     return {"message":f"Пользователь с именем {user.username} добавлен в список администаторов"}
 
 
-@router.post("/make-manager/{user_id}")
+@router.post("/make-manager/{user_id}", tags=["Администраторы"], summary="Создание менеджера")
 @require_role(UserRole.ADMIN)
-def make_user_manager(user_id:int, db:Session=Depends(get_db), current_admin:User=Depends(get_current_admin_user)):
+def make_user_manager(user_id:int, db:Session=Depends(get_db), current_admin:UserResponse=Depends(get_current_admin_user)):
     user = get_user_by_id(user_id)
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,

@@ -74,6 +74,8 @@ def test_create_detal():
     assert resp.status_code == 200, f"Ошибка создания детали: {resp.text}"
     data = resp.json()
     # Проверяем, что вернулся объект с идентификатором
+    #добавил
+    detal_id=data["id"]
     assert "id" in data or "article_number" in data
     print("[OK] Деталь создана")
     return data
@@ -114,8 +116,8 @@ def test_create_order():
     # 2. Формируем заголовок с токеном
     headers = {"Authorization": f"Bearer {token}"}
 
-    # 3. Отправляем запрос на создание заказа с этим заголовком
-    order_data = {"items": [{"detal_id": 1, "quantity": 2}]}
+    # 3. Отправляем запрос на создание заказа с этим заголовком ДОБАВИЛ
+    order_data = {"items": [{"detal_id": detal_id, "quantity": 2}]}
     resp = requests.post(
         f"{BASE_URL}/orders/order",
         json=order_data,
